@@ -18,6 +18,7 @@ import android.widget.Toast
 class MainActivity : Activity() {
 
     private val toggle by lazy { findViewById<Switch>(R.id.toggle) }
+    private val blockAds by lazy { findViewById<Switch>(R.id.block_ads) }
     private val status by lazy { findViewById<TextView>(R.id.status) }
     private val details by lazy { findViewById<TextView>(R.id.details) }
 
@@ -26,6 +27,10 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
 
         toggle.setOnClickListener { if (toggle.isChecked) turnOn() else turnOff() }
+        blockAds.setOnClickListener {
+            GuardSettings.setBlockingAds(this, blockAds.isChecked)
+            if (GuardState.running) GuardService.start(this)
+        }
         findViewById<Button>(R.id.grant).setOnClickListener { turnOn() }
         findViewById<Button>(R.id.open_vpn).setOnClickListener {
             open(Intent(Settings.ACTION_VPN_SETTINGS))
@@ -91,6 +96,7 @@ class MainActivity : Activity() {
 
     private fun render() {
         toggle.isChecked = GuardSettings.isEnabled(this)
+        blockAds.isChecked = GuardSettings.isBlockingAds(this)
         status.setText(GuardState.status.label)
         val unrestricted = getSystemService(PowerManager::class.java)
             .isIgnoringBatteryOptimizations(packageName)
@@ -98,6 +104,7 @@ class MainActivity : Activity() {
             R.string.details,
             getString(if (GuardState.alwaysOn) R.string.yes else R.string.no),
             getString(if (unrestricted) R.string.yes else R.string.no),
+            DnsFilter.blockedCount.get(),
         )
     }
 

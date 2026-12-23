@@ -4,7 +4,7 @@ Serviço Android que bloqueia o IPv6 **só no Wi-Fi**, sem root. Serve para celu
 
 Requer Android 14 ou mais novo e não depende de nada do fabricante. Nasceu de um Nubia NX779J (RedMagic OS 11, Android 16), o único em que foi testado até agora.
 
-> **Estado:** em testes. Com DNS particular em modo hostname, o bloqueio vale para os apps, mas **não** para as consultas de DNS do sistema.
+> **Estado:** em testes. Ainda não há APK publicado.
 
 ## O problema
 
@@ -12,11 +12,30 @@ Com o defeito ativo, o IPv4 funciona e o IPv6 não. O resolvedor de DNS do Andro
 
 ## Como funciona
 
-- Um `VpnService` abre um túnel local com um endereço IPv4 e nenhuma rota. O Android cria uma rota "inalcançável" para todo o IPv6, e o IPv4 segue direto pelo Wi-Fi. O app não lê pacotes.
+- Um `VpnService` abre um túnel local com um endereço IPv4 e nenhuma rota. O Android cria uma rota "inalcançável" para todo o IPv6, e o IPv4 segue direto pelo Wi-Fi. Com o filtro de anúncios desligado, o app não lê pacotes.
 - Com DNS particular em "Automático" ou desligado, o túnel anuncia os servidores DNS **IPv4 que o próprio Wi-Fi já informou**. Sem isso, o resolvedor do sistema ignora a VPN e continua tentando o IPv6.
 - Com DNS particular em modo hostname, o túnel não anuncia DNS: o Android descartaria os servidores e nenhum nome resolveria. O app nunca altera esse ajuste.
 - Fora do Wi-Fi, o túnel é fechado e o IPv6 volta ao normal.
-- Sem anúncios, sem coleta, sem servidor. O app nem pede permissão de internet.
+- Se o processo morrer, um segundo serviço mínimo o traz de volta. O Android 16 não religa sozinho um serviço de VPN que morre com o túnel aberto.
+- Sem anúncios, sem coleta, sem servidor próprio.
+
+### O que resolve o quê
+
+Testado com o defeito acontecendo: com o DNS particular em **Automático**, os nomes resolvem com ou sem o app. O que o app elimina é a espera dos outros aplicativos pelo IPv6 morto: a recusa é imediata, em vez de esgotar o tempo. Use os dois juntos.
+
+## Filtro de anúncios
+
+Opcional, desligado por padrão e só no Wi-Fi. Ligado, só as consultas de DNS entram no túnel: o app responde "endereço vazio" para domínios de anúncio e rastreamento e repassa o resto aos servidores DNS IPv4 do Wi-Fi, com criptografia (DNS sobre TLS) quando eles aceitam.
+
+- Não funciona com DNS particular em nome de host.
+- Não pega anúncios que vêm do mesmo servidor do conteúdo, como os do YouTube, nem apps com DNS próprio.
+- A lista vem dentro do APK e só muda em versões novas. Ela é a [StevenBlack/hosts](https://github.com/StevenBlack/hosts), licença MIT.
+
+Para atualizar a lista, baixe o arquivo `hosts` e rode:
+
+```
+java tools/BuildBlocklist.java hosts app/src/main/res/raw/blocklist.bin
+```
 
 ## Instalar
 

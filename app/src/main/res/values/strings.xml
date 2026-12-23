@@ -4,10 +4,12 @@
     <string name="channel_name">Serviço de bloqueio</string>
 
     <string name="toggle">Bloquear IPv6 no Wi-Fi</string>
+    <string name="block_ads">Bloquear anúncios e rastreadores no Wi-Fi</string>
     <string name="status_title">Estado atual</string>
     <string name="status_stopped">Desligado</string>
     <string name="status_waiting_network">Ligado, esperando uma rede</string>
     <string name="status_blocking">Bloqueando IPv6 no Wi-Fi</string>
+    <string name="status_blocking_with_ads">Bloqueando IPv6 e anúncios no Wi-Fi</string>
     <string name="status_blocking_apps_only">Bloqueando IPv6 dos apps. O DNS particular com nome de host fica por fora do bloqueio e ainda pode falhar</string>
     <string name="status_blocking_without_dns">Bloqueando IPv6, mas este Wi-Fi não informou DNS IPv4: os nomes ainda podem falhar</string>
     <string name="status_paused_not_wifi">Em pausa: fora do Wi-Fi, o IPv6 fica liberado</string>
@@ -15,7 +17,7 @@
     <string name="status_needs_permission">Falta a permissão de VPN</string>
     <string name="status_revoked">Desligado pelo sistema ou por outra VPN. Toque em “Dar permissão e ligar” para voltar</string>
     <string name="status_failed">O Android recusou o bloqueio. Desligue e ligue de novo</string>
-    <string name="details">VPN sempre ativa: %1$s\nSem restrição de bateria: %2$s</string>
+    <string name="details">VPN sempre ativa: %1$s\nSem restrição de bateria: %2$s\nConsultas de anúncios barradas desde a última partida: %3$d</string>
     <string name="yes">sim</string>
     <string name="no">não</string>
 
@@ -27,7 +29,7 @@
 
     <string name="help_title">Para ele não ser encerrado</string>
     <string name="help">1. Em VPN, toque na engrenagem de “Bloqueio IPv6” e ligue “VPN sempre ativa”. Deixe “Bloquear conexões sem VPN” desligado.\n\n2. Em otimização de bateria, escolha “Todos os apps”, encontre “Bloqueio IPv6” e marque “Não otimizar”.\n\n3. Em informações do app, abra Bateria e permita o uso sem restrição em segundo plano. Se o aparelho mostrar “Início automático”, permita também.\n\n4. Não use “Forçar parada”: o Android só deixa o app voltar quando você abrir esta tela.\n\nOs nomes dos menus mudam um pouco de um aparelho para outro.</string>
-    <string name="privacy">Este app não lê seu tráfego e não tem permissão de internet. Enquanto ele bloqueia, o Android mostra o ícone de VPN. Só uma VPN pode ficar ligada por vez.</string>
+    <string name="privacy">Com o bloqueio de anúncios desligado, o app não lê nada. Ligado, ele lê só as consultas de nomes (DNS), no próprio aparelho, e as repassa aos servidores DNS do seu Wi-Fi. Nada é guardado nem enviado a outro lugar. O bloqueio de anúncios não funciona com DNS particular em nome de host e não pega anúncios que vêm do mesmo servidor do conteúdo, como os do YouTube. Enquanto ele bloqueia, o Android mostra o ícone de VPN. Só uma VPN pode ficar ligada por vez.</string>
 
     <string name="tile_blocking">Bloqueando</string>
     <string name="tile_idle">Sem bloqueio</string>

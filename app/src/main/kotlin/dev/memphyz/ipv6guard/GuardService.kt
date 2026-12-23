@@ -22,7 +22,8 @@ import android.util.Log
 import java.net.Inet4Address
 
 /**
- * Rejects IPv6 while the phone is on Wi-Fi, without ever reading a packet.
+ * Rejects IPv6 while the phone is on Wi-Fi. It never reads a packet unless ad blocking is on, and
+ * then only DNS queries enter the tunnel; see [DnsFilter].
  *
  * The tunnel has an IPv4 address, no routes and no IPv6, so Android installs an "unreachable"
  * IPv6 default route for it while IPv4 falls through to the Wi-Fi.
@@ -39,7 +40,9 @@ class GuardService : VpnService() {
 
     private var watching = false
     private var tunnel: ParcelFileDescriptor? = null
-    private var tunnelDns: List<Inet4Address> = emptyList()
+    private var tunnelSetup: TunnelSetup? = null
+    private var filter: DnsFilter? = null
+    private val blocklist by lazy { resources.openRawResource(R.raw.blocklist).use(Blocklist::read) }
 
     private var network: Network? = null
     private var capabilities: NetworkCapabilities? = null
@@ -107,7 +110,8 @@ class GuardService : VpnService() {
             watching = true
             KeeperService.start(this)
         } else {
-            // Picks up a change in the always-on setting.
+            // Picks up a change in the always-on or ad blocking settings.
+            applyNetwork()
             report(GuardState.status)
         }
         return START_STICKY
@@ -127,7 +131,7 @@ class GuardService : VpnService() {
 
     private fun applyNetwork() {
         if (!watching) return
-        if (network == null) return pause(GuardStatus.WAITING_NETWORK)
+        val network = network ?: return pause(GuardStatus.WAITING_NETWORK)
         val capabilities = capabilities ?: return
         val links = links ?: return
 
@@ -138,37 +142,52 @@ class GuardService : VpnService() {
             return pause(GuardStatus.PAUSED_NO_IPV4)
         }
         if (links.privateDnsServerName != null) {
-            block(emptyList(), GuardStatus.BLOCKING_APPS_ONLY)
+            block(TunnelSetup(emptyList()), GuardStatus.BLOCKING_APPS_ONLY)
             return
         }
         val dns = links.dnsServers.filterIsInstance<Inet4Address>()
-        block(dns, if (dns.isEmpty()) GuardStatus.BLOCKING_WITHOUT_DNS else GuardStatus.BLOCKING)
+        when {
+            dns.isEmpty() -> block(TunnelSetup(dns), GuardStatus.BLOCKING_WITHOUT_DNS)
+            GuardSettings.isBlockingAds(this) ->
+                block(TunnelSetup(dns, filterOn = network), GuardStatus.BLOCKING_WITH_ADS)
+            else -> block(TunnelSetup(dns), GuardStatus.BLOCKING)
+        }
     }
 
-    private fun block(dns: List<Inet4Address>, status: GuardStatus) {
-        if (tunnel == null || dns != tunnelDns) {
+    private fun block(setup: TunnelSetup, status: GuardStatus) {
+        if (tunnel == null || setup != tunnelSetup) {
             val replacement = try {
-                buildTunnel(dns)
+                buildTunnel(setup)
             } catch (e: RuntimeException) {
                 Log.e(TAG, "Could not establish the tunnel", e)
                 return shutDown(GuardStatus.FAILED)
             } ?: return shutDown(GuardStatus.NEEDS_PERMISSION)
-            val previous = tunnel
+            closeTunnel()
             tunnel = replacement
-            tunnelDns = dns
-            previous?.close()
+            tunnelSetup = setup
+            if (setup.filterOn != null) {
+                filter = DnsFilter(replacement, blocklist, DnsUpstream(this, setup.filterOn, setup.dns))
+            }
         }
         report(status)
     }
 
-    private fun buildTunnel(dns: List<Inet4Address>): ParcelFileDescriptor? =
+    private fun buildTunnel(setup: TunnelSetup): ParcelFileDescriptor? =
         Builder()
             .setSession(getString(R.string.app_name))
             .setConfigureIntent(screenIntent(this))
             .addAddress(TUNNEL_ADDRESS, 32)
             .allowFamily(OsConstants.AF_INET)
             .setMetered(false)
-            .apply { dns.forEach(::addDnsServer) }
+            .apply {
+                if (setup.filterOn == null) {
+                    setup.dns.forEach(::addDnsServer)
+                } else {
+                    // Only queries to this made-up address enter the tunnel.
+                    addDnsServer(FILTER_ADDRESS)
+                    addRoute(FILTER_ADDRESS, 32)
+                }
+            }
             .establish()
 
     private fun pause(status: GuardStatus) {
@@ -177,9 +196,11 @@ class GuardService : VpnService() {
     }
 
     private fun closeTunnel() {
+        filter?.close()
+        filter = null
         tunnel?.close()
         tunnel = null
-        tunnelDns = emptyList()
+        tunnelSetup = null
     }
 
     private fun stopWatching() {
@@ -240,12 +261,16 @@ class GuardService : VpnService() {
             .setShowWhen(false)
             .build()
 
+    /** [filterOn] is the network used by the ad filter, or null when it is off. */
+    private data class TunnelSetup(val dns: List<Inet4Address>, val filterOn: Network? = null)
+
     companion object {
         private const val TAG = "Ipv6Guard"
         private const val ACTION_STOP = "dev.memphyz.ipv6guard.STOP"
         private const val CHANNEL_ID = "guard"
         private const val NOTIFICATION_ID = 1
         private const val TUNNEL_ADDRESS = "172.31.255.253"
+        private const val FILTER_ADDRESS = "172.31.255.254"
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, GuardService::class.java))

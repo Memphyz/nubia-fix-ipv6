@@ -6,6 +6,7 @@ enum class GuardStatus(val label: Int, val blocking: Boolean = false) {
     STOPPED(R.string.status_stopped),
     WAITING_NETWORK(R.string.status_waiting_network),
     BLOCKING(R.string.status_blocking, true),
+    BLOCKING_WITH_ADS(R.string.status_blocking_with_ads, true),
     BLOCKING_APPS_ONLY(R.string.status_blocking_apps_only, true),
     BLOCKING_WITHOUT_DNS(R.string.status_blocking_without_dns, true),
     PAUSED_NOT_WIFI(R.string.status_paused_not_wifi),
@@ -28,6 +29,7 @@ object GuardState {
     private val RUNNING = setOf(
         GuardStatus.WAITING_NETWORK,
         GuardStatus.BLOCKING,
+        GuardStatus.BLOCKING_WITH_ADS,
         GuardStatus.BLOCKING_APPS_ONLY,
         GuardStatus.BLOCKING_WITHOUT_DNS,
         GuardStatus.PAUSED_NOT_WIFI,
@@ -44,6 +46,7 @@ object GuardState {
 /** The user's on/off choice, which survives reboots. */
 object GuardSettings {
     private const val ENABLED = "enabled"
+    private const val BLOCK_ADS = "block_ads"
 
     private fun preferences(context: Context) =
         context.getSharedPreferences("guard", Context.MODE_PRIVATE)
@@ -52,4 +55,9 @@ object GuardSettings {
 
     fun setEnabled(context: Context, enabled: Boolean) =
         preferences(context).edit().putBoolean(ENABLED, enabled).apply()
+
+    fun isBlockingAds(context: Context) = preferences(context).getBoolean(BLOCK_ADS, false)
+
+    fun setBlockingAds(context: Context, blockAds: Boolean) =
+        preferences(context).edit().putBoolean(BLOCK_ADS, blockAds).apply()
 }
