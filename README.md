@@ -2,7 +2,7 @@
 
 Serviço Android que bloqueia o IPv6 **só no Wi-Fi**, sem root. Foi feito para um Nubia NX779J (RedMagic OS 11, Android 16) em que o IPv6 do Wi-Fi para de responder depois de um tempo e leva junto a resolução de nomes. Uso pessoal.
 
-> **Estado:** compila e passa no lint. Ainda não foi testado no celular.
+> **Estado:** em testes. Com DNS particular em modo hostname, o bloqueio vale para os apps, mas **não** para as consultas de DNS do sistema.
 
 ## O problema
 
@@ -11,7 +11,8 @@ Com o defeito ativo, o IPv4 funciona e o IPv6 não. O resolvedor de DNS do Andro
 ## Como funciona
 
 - Um `VpnService` abre um túnel local com um endereço IPv4 e nenhuma rota. O Android cria uma rota "inalcançável" para todo o IPv6, e o IPv4 segue direto pelo Wi-Fi. O app não lê pacotes.
-- O túnel anuncia os servidores DNS **IPv4 que o próprio Wi-Fi já informou**. Sem isso, o resolvedor do sistema ignora a VPN e continua tentando o IPv6. O DNS particular não é alterado e continua criptografado.
+- Com DNS particular em "Automático" ou desligado, o túnel anuncia os servidores DNS **IPv4 que o próprio Wi-Fi já informou**. Sem isso, o resolvedor do sistema ignora a VPN e continua tentando o IPv6.
+- Com DNS particular em modo hostname, o túnel não anuncia DNS: o Android descartaria os servidores e nenhum nome resolveria. O app nunca altera esse ajuste.
 - Fora do Wi-Fi, o túnel é fechado e o IPv6 volta ao normal.
 - Sem anúncios, sem coleta, sem servidor. O app nem pede permissão de internet.
 
@@ -25,7 +26,8 @@ Requer Android 14 ou mais novo.
    - ou vá em Configurações > Apps > Bloqueio IPv6 > Configurações adicionais no app.
 3. Toque em **Dar permissão e ligar** e aceite o pedido de VPN.
 4. Em Configurações > VPN, na engrenagem de **Bloqueio IPv6**, ligue **VPN sempre ativa**. Deixe **Bloquear conexões sem VPN** desligado.
-5. Tire o app da otimização de bateria e, se o aparelho tiver essa opção, permita o início automático.
+5. Em Configurações > Rede > DNS particular, prefira **Automático**. Com nome de host, as consultas de DNS ficam fora do bloqueio.
+6. Tire o app da otimização de bateria e, se o aparelho tiver essa opção, permita o início automático.
 
 ## Limitações
 

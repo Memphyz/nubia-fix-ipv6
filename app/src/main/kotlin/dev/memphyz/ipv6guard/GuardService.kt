@@ -26,9 +26,10 @@ import java.net.Inet4Address
  * The tunnel has an IPv4 address, no routes and no IPv6, so Android installs an "unreachable"
  * IPv6 default route for it while IPv4 falls through to the Wi-Fi.
  *
- * The tunnel must also announce DNS servers. Without them, the system resolver queries through
- * the Wi-Fi with sockets that bypass the VPN, and it keeps preferring the IPv6 private DNS
- * servers, waiting up to 30 seconds for each one that is dead.
+ * Without DNS servers of its own, a VPN does not affect the system resolver, which queries through
+ * the Wi-Fi with sockets that bypass the tunnel. So the tunnel announces the IPv4 DNS servers of
+ * the Wi-Fi, except when private DNS uses a hostname: Android would then discard the private DNS
+ * servers, because the tunnel has no route to them, and no name would resolve at all.
  */
 class GuardService : VpnService() {
 
@@ -124,10 +125,15 @@ class GuardService : VpnService() {
         if (links.linkAddresses.none { it.address is Inet4Address }) {
             return pause(GuardStatus.PAUSED_NO_IPV4)
         }
-        block(links.dnsServers.filterIsInstance<Inet4Address>())
+        if (links.privateDnsServerName != null) {
+            block(emptyList(), GuardStatus.BLOCKING_APPS_ONLY)
+            return
+        }
+        val dns = links.dnsServers.filterIsInstance<Inet4Address>()
+        block(dns, if (dns.isEmpty()) GuardStatus.BLOCKING_WITHOUT_DNS else GuardStatus.BLOCKING)
     }
 
-    private fun block(dns: List<Inet4Address>) {
+    private fun block(dns: List<Inet4Address>, status: GuardStatus) {
         if (tunnel == null || dns != tunnelDns) {
             val replacement = try {
                 buildTunnel(dns)
@@ -140,7 +146,7 @@ class GuardService : VpnService() {
             tunnelDns = dns
             previous?.close()
         }
-        report(if (dns.isEmpty()) GuardStatus.BLOCKING_WITHOUT_DNS else GuardStatus.BLOCKING)
+        report(status)
     }
 
     private fun buildTunnel(dns: List<Inet4Address>): ParcelFileDescriptor? =

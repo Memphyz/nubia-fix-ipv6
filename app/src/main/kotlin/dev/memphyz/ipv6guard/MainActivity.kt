@@ -46,7 +46,9 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         GuardState.listener = ::render
-        if (GuardState.running) GuardService.start(this)
+        // Also brings the service back after a force stop.
+        val stopped = GuardState.status == GuardStatus.STOPPED
+        if (GuardSettings.isEnabled(this) && (GuardState.running || stopped)) GuardService.start(this)
         render()
     }
 

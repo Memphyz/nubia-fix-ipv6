@@ -6,6 +6,7 @@ enum class GuardStatus(val label: Int, val blocking: Boolean = false) {
     STOPPED(R.string.status_stopped),
     WAITING_NETWORK(R.string.status_waiting_network),
     BLOCKING(R.string.status_blocking, true),
+    BLOCKING_APPS_ONLY(R.string.status_blocking_apps_only, true),
     BLOCKING_WITHOUT_DNS(R.string.status_blocking_without_dns, true),
     PAUSED_NOT_WIFI(R.string.status_paused_not_wifi),
     PAUSED_NO_IPV4(R.string.status_paused_no_ipv4),
@@ -27,6 +28,7 @@ object GuardState {
     private val RUNNING = setOf(
         GuardStatus.WAITING_NETWORK,
         GuardStatus.BLOCKING,
+        GuardStatus.BLOCKING_APPS_ONLY,
         GuardStatus.BLOCKING_WITHOUT_DNS,
         GuardStatus.PAUSED_NOT_WIFI,
         GuardStatus.PAUSED_NO_IPV4,

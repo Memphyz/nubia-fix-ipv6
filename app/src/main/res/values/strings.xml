@@ -8,6 +8,7 @@
     <string name="status_stopped">Desligado</string>
     <string name="status_waiting_network">Ligado, esperando uma rede</string>
     <string name="status_blocking">Bloqueando IPv6 no Wi-Fi</string>
+    <string name="status_blocking_apps_only">Bloqueando IPv6 dos apps. O DNS particular com nome de host fica por fora do bloqueio e ainda pode falhar</string>
     <string name="status_blocking_without_dns">Bloqueando IPv6, mas este Wi-Fi não informou DNS IPv4: os nomes ainda podem falhar</string>
     <string name="status_paused_not_wifi">Em pausa: fora do Wi-Fi, o IPv6 fica liberado</string>
     <string name="status_paused_no_ipv4">Em pausa: este Wi-Fi não tem IPv4</string>
