@@ -16,6 +16,7 @@ import android.net.VpnService
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.system.OsConstants
 import android.util.Log
 import java.net.Inet4Address
@@ -72,6 +73,16 @@ class GuardService : VpnService() {
         }
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        // The system crash dialog stops the service for good once the user closes it. Dying quietly
+        // instead makes Android restart it, with its own back-off.
+        Thread.setDefaultUncaughtExceptionHandler { _, error ->
+            Log.e(TAG, "Crashed, waiting for the system to restart the service", error)
+            Process.killProcess(Process.myPid())
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP || !GuardSettings.isEnabled(this)) {
             shutDown(GuardStatus.STOPPED)
@@ -94,6 +105,7 @@ class GuardService : VpnService() {
                 .build()
             connectivity.registerBestMatchingNetworkCallback(request, networkCallback, handler)
             watching = true
+            KeeperService.start(this)
         } else {
             // Picks up a change in the always-on setting.
             report(GuardState.status)
@@ -183,6 +195,7 @@ class GuardService : VpnService() {
         stopWatching()
         // While the tunnel is open the system stays bound to us, so stopSelf alone is not enough.
         closeTunnel()
+        KeeperService.stop(this)
         GuardState.update(status)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

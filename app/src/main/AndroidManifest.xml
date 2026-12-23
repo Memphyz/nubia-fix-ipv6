@@ -45,6 +45,10 @@
         </service>
 
         <service
+            android:name=".KeeperService"
+            android:exported="false" />
+
+        <service
             android:name=".GuardTileService"
             android:exported="true"
             android:icon="@drawable/ic_shield"
