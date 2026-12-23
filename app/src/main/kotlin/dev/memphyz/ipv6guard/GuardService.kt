@@ -1,0 +1,246 @@
+package dev.memphyz.ipv6guard
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.VpnService
+import android.os.Handler
+import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.system.OsConstants
+import android.util.Log
+import java.net.Inet4Address
+
+/**
+ * Rejects IPv6 while the phone is on Wi-Fi, without ever reading a packet.
+ *
+ * The tunnel has an IPv4 address, no routes and no IPv6, so Android installs an "unreachable"
+ * IPv6 default route for it while IPv4 falls through to the Wi-Fi.
+ *
+ * The tunnel must also announce DNS servers. Without them, the system resolver queries through
+ * the Wi-Fi with sockets that bypass the VPN, and it keeps preferring the IPv6 private DNS
+ * servers, waiting up to 30 seconds for each one that is dead.
+ */
+class GuardService : VpnService() {
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
+
+    private var watching = false
+    private var tunnel: ParcelFileDescriptor? = null
+    private var tunnelDns: List<Inet4Address> = emptyList()
+
+    private var network: Network? = null
+    private var capabilities: NetworkCapabilities? = null
+    private var links: LinkProperties? = null
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            this@GuardService.network = network
+            capabilities = null
+            links = null
+        }
+
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            if (network != this@GuardService.network) return
+            this@GuardService.capabilities = capabilities
+            applyNetwork()
+        }
+
+        override fun onLinkPropertiesChanged(network: Network, links: LinkProperties) {
+            if (network != this@GuardService.network) return
+            this@GuardService.links = links
+            applyNetwork()
+        }
+
+        override fun onLost(network: Network) {
+            if (network != this@GuardService.network) return
+            this@GuardService.network = null
+            capabilities = null
+            links = null
+            applyNetwork()
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP || !GuardSettings.isEnabled(this)) {
+            shutDown(GuardStatus.STOPPED)
+            return START_NOT_STICKY
+        }
+        if (!enterForeground()) {
+            shutDown(GuardStatus.FAILED)
+            return START_NOT_STICKY
+        }
+        if (prepare(this) != null) {
+            shutDown(GuardStatus.NEEDS_PERMISSION)
+            return START_NOT_STICKY
+        }
+        if (!watching) {
+            report(GuardStatus.WAITING_NETWORK)
+            // NetworkRequest excludes VPNs by default, so this follows the real network and
+            // never our own tunnel.
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            connectivity.registerBestMatchingNetworkCallback(request, networkCallback, handler)
+            watching = true
+        } else {
+            // Picks up a change in the always-on setting.
+            report(GuardState.status)
+        }
+        return START_STICKY
+    }
+
+    /** May run on a binder thread. */
+    override fun onRevoke() {
+        handler.post { shutDown(GuardStatus.REVOKED) }
+    }
+
+    override fun onDestroy() {
+        stopWatching()
+        closeTunnel()
+        if (GuardState.running) GuardState.update(GuardStatus.STOPPED)
+        super.onDestroy()
+    }
+
+    private fun applyNetwork() {
+        if (!watching) return
+        if (network == null) return pause(GuardStatus.WAITING_NETWORK)
+        val capabilities = capabilities ?: return
+        val links = links ?: return
+
+        if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+            return pause(GuardStatus.PAUSED_NOT_WIFI)
+        }
+        if (links.linkAddresses.none { it.address is Inet4Address }) {
+            return pause(GuardStatus.PAUSED_NO_IPV4)
+        }
+        block(links.dnsServers.filterIsInstance<Inet4Address>())
+    }
+
+    private fun block(dns: List<Inet4Address>) {
+        if (tunnel == null || dns != tunnelDns) {
+            val replacement = try {
+                buildTunnel(dns)
+            } catch (e: RuntimeException) {
+                Log.e(TAG, "Could not establish the tunnel", e)
+                return shutDown(GuardStatus.FAILED)
+            } ?: return shutDown(GuardStatus.NEEDS_PERMISSION)
+            val previous = tunnel
+            tunnel = replacement
+            tunnelDns = dns
+            previous?.close()
+        }
+        report(if (dns.isEmpty()) GuardStatus.BLOCKING_WITHOUT_DNS else GuardStatus.BLOCKING)
+    }
+
+    private fun buildTunnel(dns: List<Inet4Address>): ParcelFileDescriptor? =
+        Builder()
+            .setSession(getString(R.string.app_name))
+            .setConfigureIntent(screenIntent(this))
+            .addAddress(TUNNEL_ADDRESS, 32)
+            .allowFamily(OsConstants.AF_INET)
+            .setMetered(false)
+            .apply { dns.forEach(::addDnsServer) }
+            .establish()
+
+    private fun pause(status: GuardStatus) {
+        closeTunnel()
+        report(status)
+    }
+
+    private fun closeTunnel() {
+        tunnel?.close()
+        tunnel = null
+        tunnelDns = emptyList()
+    }
+
+    private fun stopWatching() {
+        if (!watching) return
+        watching = false
+        connectivity.unregisterNetworkCallback(networkCallback)
+        network = null
+        capabilities = null
+        links = null
+    }
+
+    private fun shutDown(status: GuardStatus) {
+        stopWatching()
+        // While the tunnel is open the system stays bound to us, so stopSelf alone is not enough.
+        closeTunnel()
+        GuardState.update(status)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun report(status: GuardStatus) {
+        if (status == GuardState.status && isAlwaysOn == GuardState.alwaysOn) return
+        Log.i(TAG, "Status: $status")
+        GuardState.update(status, isAlwaysOn)
+        getSystemService(NotificationManager::class.java)
+            .notify(NOTIFICATION_ID, buildNotification(status))
+    }
+
+    private fun enterForeground(): Boolean {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.channel_name),
+                NotificationManager.IMPORTANCE_MIN,
+            ),
+        )
+        return try {
+            startForeground(
+                NOTIFICATION_ID,
+                buildNotification(if (watching) GuardState.status else GuardStatus.WAITING_NETWORK),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
+            )
+            true
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "Could not enter the foreground", e)
+            false
+        }
+    }
+
+    private fun buildNotification(status: GuardStatus): Notification =
+        Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_shield)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(getString(status.label))
+            .setContentIntent(screenIntent(this))
+            .setOngoing(true)
+            .setShowWhen(false)
+            .build()
+
+    companion object {
+        private const val TAG = "Ipv6Guard"
+        private const val ACTION_STOP = "dev.memphyz.ipv6guard.STOP"
+        private const val CHANNEL_ID = "guard"
+        private const val NOTIFICATION_ID = 1
+        private const val TUNNEL_ADDRESS = "172.31.255.253"
+
+        fun start(context: Context) {
+            context.startForegroundService(Intent(context, GuardService::class.java))
+        }
+
+        fun stop(context: Context) {
+            context.startService(Intent(context, GuardService::class.java).setAction(ACTION_STOP))
+        }
+
+        fun screenIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+}
