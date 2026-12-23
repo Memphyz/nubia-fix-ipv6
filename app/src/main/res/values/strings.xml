@@ -26,7 +26,7 @@
     <string name="screen_not_found">Este aparelho não tem essa tela</string>
 
     <string name="help_title">Para ele não ser encerrado</string>
-    <string name="help">1. Em VPN, toque na engrenagem de “Bloqueio IPv6” e ligue “VPN sempre ativa”. Deixe “Bloquear conexões sem VPN” desligado.\n\n2. Em otimização de bateria, escolha “Todos os apps”, encontre “Bloqueio IPv6” e marque “Não otimizar”.\n\n3. Em informações do app, abra Bateria e permita o uso sem restrição em segundo plano. Se o RedMagic mostrar “Início automático”, permita também.\n\n4. Não use “Forçar parada”: o Android só deixa o app voltar quando você abrir esta tela.\n\nOs nomes dos menus podem mudar um pouco no RedMagic OS.</string>
+    <string name="help">1. Em VPN, toque na engrenagem de “Bloqueio IPv6” e ligue “VPN sempre ativa”. Deixe “Bloquear conexões sem VPN” desligado.\n\n2. Em otimização de bateria, escolha “Todos os apps”, encontre “Bloqueio IPv6” e marque “Não otimizar”.\n\n3. Em informações do app, abra Bateria e permita o uso sem restrição em segundo plano. Se o aparelho mostrar “Início automático”, permita também.\n\n4. Não use “Forçar parada”: o Android só deixa o app voltar quando você abrir esta tela.\n\nOs nomes dos menus mudam um pouco de um aparelho para outro.</string>
     <string name="privacy">Este app não lê seu tráfego e não tem permissão de internet. Enquanto ele bloqueia, o Android mostra o ícone de VPN. Só uma VPN pode ficar ligada por vez.</string>
 
     <string name="tile_blocking">Bloqueando</string>

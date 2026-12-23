@@ -1,6 +1,8 @@
 # nubia-fix-ipv6
 
-Serviço Android que bloqueia o IPv6 **só no Wi-Fi**, sem root. Foi feito para um Nubia NX779J (RedMagic OS 11, Android 16) em que o IPv6 do Wi-Fi para de responder depois de um tempo e leva junto a resolução de nomes. Uso pessoal.
+Serviço Android que bloqueia o IPv6 **só no Wi-Fi**, sem root. Serve para celulares em que o IPv6 do Wi-Fi para de responder e leva junto a resolução de nomes: a internet parece cair e só volta religando o Wi-Fi.
+
+Requer Android 14 ou mais novo e não depende de nada do fabricante. Nasceu de um Nubia NX779J (RedMagic OS 11, Android 16), o único em que foi testado até agora.
 
 > **Estado:** em testes. Com DNS particular em modo hostname, o bloqueio vale para os apps, mas **não** para as consultas de DNS do sistema.
 
@@ -34,6 +36,7 @@ Requer Android 14 ou mais novo.
 - O Android só permite uma VPN por vez. Com outra VPN ligada, o bloqueio para.
 - O ícone de VPN aparece enquanto o bloqueio está ativo.
 - Com "VPN sempre ativa", o Android pode avisar que a VPN está desconectada nos dados móveis. É esperado, porque o túnel é fechado de propósito.
+- Só ajuda se o defeito for no IPv6 do Wi-Fi. Em um Wi-Fi sem IPv4, o bloqueio fica em pausa.
 - Depois de "Forçar parada", é preciso abrir a tela do app de novo.
 - Em um Wi-Fi que não informa DNS IPv4, os nomes ainda podem falhar durante o defeito.
 
