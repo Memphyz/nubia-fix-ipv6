@@ -4,7 +4,7 @@ Serviço Android que bloqueia o IPv6 **só no Wi-Fi**, sem root. Serve para celu
 
 Requer Android 14 ou mais novo e não depende de nada do fabricante. Nasceu de um Nubia NX779J (RedMagic OS 11, Android 16), o único em que foi testado até agora.
 
-> **Estado:** em testes. Ainda não há APK publicado.
+> **Estado:** em uso no dia a dia, testado só em um Nubia NX779J. Ainda não medidos: bateria em uso prolongado e Android Auto sem fio.
 
 ## O problema
 
